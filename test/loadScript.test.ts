@@ -56,6 +56,37 @@ describe('when the embed script is already present on the page', () => {
     delete (globalThis as any).unlayer;
   });
 
+  it('reuses a relative script URL after the browser resolves it', async () => {
+    const { loadScript: freshLoadScript } = await import('../src/loadScript');
+    const first = vi.fn();
+    const second = vi.fn();
+
+    freshLoadScript(first, './embed.js');
+    freshLoadScript(second, './embed.js');
+
+    const scripts = document.head.querySelectorAll('script');
+    expect(scripts).toHaveLength(1);
+    scripts[0].dispatchEvent(new Event('load'));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not mistake a longer query value for the requested version', async () => {
+    const other = document.createElement('script');
+    other.src = 'https://editor.unlayer.com/embed.js?20';
+    document.head.appendChild(other);
+
+    const { loadScript: freshLoadScript } = await import('../src/loadScript');
+    const callback = vi.fn();
+    freshLoadScript(callback);
+
+    expect(embedScripts()).toHaveLength(2);
+    other.dispatchEvent(new Event('load'));
+    expect(callback).not.toHaveBeenCalled();
+    embedScripts()[1].dispatchEvent(new Event('load'));
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
   it('runs queued callbacks once a pre-existing script finishes loading', async () => {
     const preloaded = document.createElement('script');
     preloaded.src = 'https://editor.unlayer.com/embed.js?2';
