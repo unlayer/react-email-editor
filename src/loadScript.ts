@@ -2,18 +2,8 @@ const defaultScriptUrl = 'https://editor.unlayer.com/embed.js?2';
 const callbacks: Function[] = [];
 let loaded = false;
 
-const findScript = (scriptUrl: string): HTMLScriptElement | null => {
-  const scripts = document.querySelectorAll<HTMLScriptElement>('script');
-  let found: HTMLScriptElement | null = null;
-
-  scripts.forEach((script) => {
-    if (script.src.includes(scriptUrl)) {
-      found = script;
-    }
-  });
-
-  return found;
-};
+const findScript = (scriptUrl: string) =>
+  Array.from(document.scripts).find((script) => script.src === scriptUrl);
 
 // The embed is usable once the global `unlayer` object exists. This is a more
 // reliable signal than our own onload handler, which never runs when the
@@ -42,11 +32,12 @@ export const loadScript = (
 ) => {
   addCallback(callback);
 
-  const existingScript = findScript(scriptUrl);
+  // Compare resolved URLs so relative paths match without conflating versions.
+  const embedScript = document.createElement('script');
+  embedScript.src = scriptUrl;
+  const existingScript = findScript(embedScript.src);
 
   if (!existingScript) {
-    const embedScript = document.createElement('script');
-    embedScript.setAttribute('src', scriptUrl);
     embedScript.onload = () => {
       loaded = true;
       runCallbacks();
